@@ -1,48 +1,24 @@
 # Batch Room
 
-[![Demo video: Batch Room checking a grant list against live Stellar Testnet](docs/demo/thumbnail.png)](docs/demo/batch-room-demo.mp4)
+[![Demo video: Batch Room checking a 17-row payout list on Stellar Testnet](docs/demo/thumbnail.png)](docs/demo/batch-room-demo.mp4)
 
-**Find the first grant that won't fit, before sending anything.**
+**Check a whole Stellar payout list against the ledger before you sign it.**
 
-A Stellar trustline only accepts so much of an asset. A payment past that fails with `op_line_full`, and
-because a Stellar transaction is atomic, one such payment takes the whole batch down with it. Batch Room
-reads the recipient's trustline from Horizon, walks your grant list in order, and names the first grant
-that does not fit and by how much. It is read-only: no keys, no signing, nothing sent.
-
-```
-room = limit − balance − buying liabilities
-```
-
-That last term is easy to miss: an open offer to buy the asset reserves room that a balance check
-does not show.
+A Stellar transaction holds up to 100 payments and is all-or-nothing: one recipient without a trustline, or
+one trustline too small, and nobody in that transaction is paid, while the fee is still charged. Batch Room
+reads the sender and every recipient from Horizon, walks your CSV in order, and tells you which rows would
+fail, with the network's own result code and a fix. It then exports the rows that would go through as
+unsigned transactions. It never sees a key and never sends anything. Stellar Testnet only.
 
 ## Who it is for
 
-Teams that send an issued asset in batches (grant programs, payouts, rewards, anchors) to accounts
-whose trustline limit was set on purpose, or that already hold the asset or have open offers for it.
+Whoever runs a payout from a spreadsheet in Stellar assets: a grants or aid program, a DAO or community
+rewards round, a contractor payroll, and especially teams whose recipients use their own wallets, so that
+trustlines, limits and authorization are outside the sender's control.
 
-If a recipient kept the default maximum limit, everything will fit and you do not need this tool.
+## Try it
 
-## Proof on Stellar Testnet
-
-No contracts: this uses classic trustlines. Asset `ROOM`, issuer
-[`GAWDQRVE…TU7IAY`](https://stellar.expert/explorer/testnet/account/GAWDQRVEJY4DLPAYTFLCEAKILLZ5UXFTPR5QMC5LZSL6AJMTHDGU7IAY).
-
-| What | Transaction |
-|---|---|
-| Empty line created: `changeTrust ROOM` with limit 100 | [`a174a998…1d994f`](https://stellar.expert/explorer/testnet/tx/a174a9988a8c9ba8eb02080b9b88f5116a9052a0e42b60e486ce5f38ec1d994f) |
-| Partly used line: limit 100, paid 30, open offer to buy 10 | [`cf6bf101…9d938a`](https://stellar.expert/explorer/testnet/tx/cf6bf10145d205b389943a2ee9b79def1b8e221731d3d457ba73f441af9d938a) |
-| Grants of 25, 25 and 20 sent to that line: **failed**, third payment `line full` | [`bb59fcae…2d004a`](https://stellar.expert/explorer/testnet/tx/bb59fcae52491c5e4671389b0d588d903f36fd5417e8395e3527b6db882d004a) |
-
-The last row is the point: the three grants total 70, below the limit of 100, yet the network rejects
-them. Batch Room reports the same thing beforehand: room 60, third grant 10 over.
-
-Full account addresses and hashes are in [evidence/testnet.json](evidence/testnet.json).
-
-## How to run
-
-You need Node.js 22.12 or newer and internet access to `horizon-testnet.stellar.org`. No environment
-variables, accounts or keys.
+You need Node.js 22.12 or newer. No accounts, keys or environment variables.
 
 ```sh
 git clone https://github.com/bitnormie01/batch-room.git
@@ -51,75 +27,146 @@ npm ci
 npm start
 ```
 
-Open <http://127.0.0.1:4173>, choose **Example: partly used line**, then **Check batch**. Then try
-**Example: empty line**. You can also enter any Testnet account that has a trustline, and paste or load a
-list in this form:
+Open <http://127.0.0.1:4173> and press **Run the sample (live Testnet)**: 17 rows in XLM and four issued
+assets, 11 of which would not go through. Tick **Create missing accounts** to see one more row become a
+`create_account`. **Build unsigned XDR** exports the ready rows.
 
-```csv
-grant_id,amount
-Grant-01,25
-Grant-02,25
+If Testnet has been reset or is down, **Run the recorded sample** replays the saved ledger state, clearly
+marked as not current and without export. Set `PORT` if 4173 is taken.
+
+The same check from a terminal (exit code 0: everything ready, 1: something is blocked, 2: could not check):
+
+```sh
+npm run check -- list.csv --from G... --asset USDX:G... --create-missing --out out
 ```
 
-Set `PORT` if 4173 is taken.
+## What it checks
 
-### Check the proof without trusting this repo's UI
+| Code | When | Proven on Testnet |
+|---|---|---|
+| `op_no_destination` | the account does not exist | yes |
+| `op_low_reserve` | `create_account` below two base reserves | yes |
+| `op_no_trust` | no trustline for the asset | yes |
+| `op_not_authorized` | the issuer has not authorized the recipient | yes |
+| `op_line_full` | over the trustline limit, counting balance, open buy offers and earlier rows | yes |
+| `op_src_no_trust`, `op_src_not_authorized` | the sender cannot send that asset | yes |
+| `op_underfunded` | the sender's balance, less open sell offers and earlier rows; for XLM also less the minimum balance (with sponsorship) and fees | yes, to the stroop |
+| `tx_insufficient_balance` | no spendable XLM for the fee | yes, rejected at submission |
+| `memo_required` | the recipient asks for a memo ([SEP-29](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0029.md)) | a wallet convention: the network accepts it |
+| `memo_needs_own_transaction`, `self_payment`, `invalid_row` | the row cannot go into a shared transaction, moves nothing, or cannot be read | not network rules |
+
+It also warns about rows that repeat exactly.
+
+## Proof on Stellar Testnet
+
+No contracts: classic accounts, trustlines and offers. `npm run setup` builds two identical sets of
+accounts. It submits real transactions from one set and stops if the network disagrees with the prediction;
+the other set stays untouched for the sample (sender
+[`GDUPAI…VIEM`](https://stellar.expert/explorer/testnet/account/GDUPAIRCKEJYVACV3454BVXB74IURP7E6QLELIPWV6AJW4A2TVKQVIEM)).
+
+| What was sent | Result | Transaction |
+|---|---|---|
+| The whole 17-row sample list as one transaction | fails; all 17 operation codes are the predicted ones (the SEP-29 row succeeds, as the table above says) | [`b6b30502…`](https://stellar.expert/explorer/testnet/tx/b6b305029591335bd85022efd489d07eec8129efc5e50b8737ab091cdb8fe57e) |
+| The ready rows exported by the app (account creation on), signed and submitted unchanged | all succeed | [`dd06ffe4…`](https://stellar.expert/explorer/testnet/tx/dd06ffe44ff4e99551a18765b8472d78bf679f67c87aaffbdc87a37abe298083) |
+| A 230-row list, exported as 100 + 100 + 30 operations | all succeed | [`a7dda52d…`](https://stellar.expert/explorer/testnet/tx/a7dda52d25d53a6ff105413a1de1551cc5614616b513a88fc46c425707da218e) [`654f453d…`](https://stellar.expert/explorer/testnet/tx/654f453d227d4fa6ac1c582bffca24755af2888226cef1e73dbcb599937828a8) [`2228e322…`](https://stellar.expert/explorer/testnet/tx/2228e32279ba3c587439acec17fb903298c06f01e061363760a009bdd5be7383) |
+| XLM: balance minus reserve minus a 100-stroop fee | succeeds | [`7660151c…`](https://stellar.expert/explorer/testnet/tx/7660151c16b7d98f1a328611f24c8102a6ae4c23ef41b741cd90bbe510ddc944) |
+| XLM: one stroop more | `op_underfunded` | [`f2a360a7…`](https://stellar.expert/explorer/testnet/tx/f2a360a77b39627f590cce1ea640fd0d6ac3afae46819646b5419ada43f096bc) |
+| `create_account` with 0.5 XLM | `op_low_reserve` | [`233e46ed…`](https://stellar.expert/explorer/testnet/tx/233e46ed37549846dad550596f3eb6283685126726459d8e07ded1e1807e7ca8) |
+| Neither sender nor recipient holds the asset | `op_no_trust` (the recipient is checked first) | [`9ce3e051…`](https://stellar.expert/explorer/testnet/tx/9ce3e05141469e4f095c11b3aee9fc751ca9d5f5f98e701a91326f6ec8d5e107) |
+| A payment from an account with no spendable XLM | `tx_insufficient_balance` at submission, so there is no ledger record | — |
+
+Check all of it with no keys. This re-reads each transaction, decodes its result codes, and re-runs the
+sample against the live ledger:
 
 ```sh
 npm run verify
 ```
 
-This needs no keys. It re-reads Horizon and checks that the recorded transaction is exactly one
-`changeTrust ROOM 100` that created a trustline, runs both example lists against the current lines, and
-confirms that the over-limit batch failed with `line full`.
-
-### Make your own fixture (optional, about a minute)
+Rebuild everything under fresh keys (about two minutes, one Friendbot call):
 
 ```sh
 npm run setup
-npm start -- .testnet/evidence.json
+npm start -- .testnet/sample.json
 npm run verify -- .testnet/evidence.json
 ```
 
-`setup` generates throwaway keys, funds them with Friendbot and repeats all the transactions above under
-your own accounts. Keys stay in the git-ignored `.testnet/` folder. Each network write is recorded on
-disk before it is sent, so running `setup` again after a timeout or crash only reads; it never sends the
-same step twice. Delete `.testnet/` to start over.
+Testnet is reset from time to time. The
+[networks page](https://developers.stellar.org/docs/networks) said on 23 December 2026 that no further
+resets were scheduled for 2026 and none had been announced for 2027. After a reset, use `npm run setup`.
 
-### Tests
+## CSV
 
-```sh
-npm test
-npm run typecheck
+```csv
+id,destination,amount,asset
+pay-01,G...,40,USDX:G...issuer
+pay-02,G...,5,XLM
 ```
 
-The tests are offline and use mocked Horizon responses. The live checks are `npm run verify` and
-`npm run setup`.
+`asset` is `XLM` or `CODE:ISSUER`, and may be left out if you choose a default asset. Up to 1000 rows and
+256 KiB. Muxed `M...` destinations are accepted.
+
+A [Stellar Disbursement Platform](https://github.com/stellar/stellar-disbursement-platform-backend) file
+that already holds wallet addresses (`walletAddress`, `id`, `amount`, with `phone` or `email`) is also read:
+give the disbursement's asset as the default. Rows with a `walletAddressMemo` are reported as needing their
+own transaction. SDP files that identify people only by phone or email cannot be checked, because no wallet
+exists until the person registers. The column names follow SDP's parser as of 9 December 2026; this tool
+was not run against an SDP instance.
+
+## Why this is needed
+
+What the sources below show is that these failures are a known part of paying on Stellar. They are not a
+measurement of how often they cost anyone money, and no payout team has been interviewed or has used this.
+
+- The SDP [troubleshooting guide](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/troubleshooting)
+  lists missing trustlines, missing accounts and an underfunded distribution account as payment failures,
+  fixed by repairing the cause and retrying.
+- Stellar's [trustline guide](https://developers.stellar.org/docs/build/guides/basics/verify-trustlines) says to
+  make sure the recipient has a trustline before sending.
+- A December 2026 change to the official JavaScript SDK added
+  [`preflightPayment`](https://github.com/stellar/js-stellar-sdk/pull/1929); the
+  [issue behind it](https://github.com/stellar/js-stellar-sdk/issues/1601) says these errors arrive only after
+  submission. It checks one payment at a time.
+- Other projects have filed the same problem: [NFTopia](https://github.com/NFTopia-Foundation/nftopia-stellar/issues/837),
+  [LancePay](https://github.com/davedumto/LancePay/issues/2078).
+
+What Batch Room adds to a single-payment check is the list: rows that are fine alone but not together
+(shared trustline room, the sender's balance, the reserve and fees), one report, and ready-to-sign chunks.
 
 ## How it works
 
 | Path | What it does |
 |---|---|
-| [src/horizon.ts](src/horizon.ts) | Read-only Horizon client: Testnet passphrase check, size and time limits, and the balance tied to a ledger less than 90 seconds old |
-| [src/capacity.ts](src/capacity.ts) | Exact seven-decimal integer math (`BigInt`, no floating point) and the ordered walk through the list |
-| [src/server.ts](src/server.ts) | Local web server on loopback, with host, origin and content security checks |
-| [src/receipt.ts](src/receipt.ts), [src/evidence.ts](src/evidence.ts) | Prove that a recorded transaction, operation and effect are the intended ones |
-| [scripts/](scripts) | `setup` and `verify` |
+| [src/preflight.ts](src/preflight.ts) | The rules: a pure function from rows and account state to a verdict per row, in exact 64-bit stroops |
+| [src/csv.ts](src/csv.ts) | CSV parsing; a bad row is reported, never silently dropped |
+| [src/horizon.ts](src/horizon.ts) | Read-only Horizon client (passphrase check, rate-limit retry) |
+| [src/export.ts](src/export.ts) | Unsigned transaction XDR and the report CSV |
+| [web/](web) | The static page; the browser talks to Horizon directly |
+| [scripts/](scripts) | CLI, local server, build, Testnet fixture and verifier |
 
-A live result disappears from the page after 90 seconds, or as soon as you change an input, so an old
-"fits" is not mistaken for a current one.
+`npm run build` writes a self-contained static site to `dist/`, which any static host can serve.
+
+```sh
+npm run typecheck
+npm test              # rules, parsing, export; offline
+npm run test:browser  # the built page in your installed Chrome; offline (BROWSER_CHANNEL=msedge for Edge)
+```
 
 ## Limits and what is not done
 
-- **A check, not a guarantee.** The line can change between the check and the payment.
-- It checks the recipient's trustline only: not the sender's balance, fees or XLM reserves.
-- One recipient and one asset per check, up to 100 grants (16 KiB).
-- Classic trustlines only. No native XLM, contract-account (`C…`) balances or muxed (`M…`) addresses.
-- A missing or not fully authorized trustline gives an error, not a room figure.
+- **A check, not a guarantee.** Accounts can change between the check and your payment.
+- Rows are judged in file order; a later smaller row can be ready after an earlier one is blocked. It does not
+  search for the largest possible subset.
+- The fee is budgeted at your full bid per operation. The network often charges less, so the XLM verdict is
+  conservative by that difference. Surge pricing above your bid makes a transaction not get in; that is not
+  predicted.
+- One sending account. No channel accounts, fee-bumps, sponsorship of recipients, claimable balances, path
+  payments or contract (`C...`) destinations.
+- It does not sign or submit, and does not track which chunks you have submitted. If one is rejected, later
+  sequence numbers are invalid: check again, and remove rows already paid.
+- A multisig sender's signature thresholds are not checked.
 - Testnet only; the Horizon address and passphrase are fixed in the code.
-- **Use saved observation** replays the recorded state of the empty example line. It is labelled
-  "not current" and is never substituted for a failed live read.
-- Nothing is mocked when the app runs. Only the automated tests use mocks.
+- The automated tests use a stand-in Horizon built from the recorded sample. The live checks are
+  `npm run verify` and `npm run setup`.
 
 ## License
 

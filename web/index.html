@@ -3,69 +3,140 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Batch Room | Testnet receiving-room check</title>
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/app.js"></script>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://horizon-testnet.stellar.org; img-src 'self' data:; form-action 'none'; base-uri 'none'"
+    />
+    <title>Batch Room | Stellar payout preflight</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
   </head>
   <body>
     <main>
       <header>
-        <p class="eyebrow">STELLAR TESTNET · READ ONLY</p>
+        <p class="eyebrow">STELLAR TESTNET · NO KEYS · NOTHING IS SENT</p>
         <h1>Batch Room</h1>
-        <p>Find the first grant that won’t fit, before sending anything.</p>
-        <p class="fine">
-          For whoever sends grants, payouts or rewards in a Stellar asset: a trustline only accepts so much, and a
-          payment past that fails on-chain.
+        <p class="lead">
+          Check a whole payout list against the ledger before you sign it. See every row that would fail, why, and how
+          to fix it. Take the rest as unsigned transactions.
         </p>
+        <div class="buttons">
+          <button type="button" id="sample" class="primary" disabled>Run the sample (live Testnet)</button>
+          <button type="button" id="recorded" disabled>Run the recorded sample (no network)</button>
+        </div>
       </header>
-      <div class="grid">
-        <section aria-labelledby="inputs">
-          <h2 id="inputs">Proposed grants</h2>
-          <form id="batch">
-            <div class="group">
-              <label for="recipient">Receiving account</label
-              ><input id="recipient" maxlength="56" spellcheck="false" required />
-              <label for="issuer">Asset issuer</label><input id="issuer" maxlength="56" spellcheck="false" required />
-              <label for="code">Exact asset code</label><input id="code" maxlength="12" spellcheck="false" required />
-            </div>
-            <label for="file">Load a grant list</label><input id="file" type="file" accept=".csv,text/csv,text/plain" />
-            <label for="text">Or paste the list</label
-            ><textarea id="text" rows="6" maxlength="16384" spellcheck="false" required>grant_id,amount</textarea>
-            <div class="buttons">
-              <button type="button" id="demo" disabled>Example: empty line</button
-              ><button type="button" id="used" disabled>Example: partly used line</button
-              ><button type="submit" id="check">Check batch</button
-              ><button type="button" id="saved">Use saved observation</button>
-            </div>
-          </form>
-        </section>
-        <section aria-labelledby="result-title">
-          <h2 id="result-title">Receiving-room report</h2>
-          <p id="state" role="status" aria-live="polite">No check result.</p>
-          <p id="scope"></p>
-          <p id="source"></p>
-          <p id="facts"></p>
-          <table id="table" hidden>
+
+      <section aria-labelledby="h-list">
+        <h2 id="h-list">1. Your payout list</h2>
+        <form id="form">
+          <div class="fields">
+            <label>Sending account<input id="sender" spellcheck="false" placeholder="G..." required /></label>
+            <label
+              >Default asset (for rows without one)<input
+                id="asset"
+                spellcheck="false"
+                placeholder="CODE:ISSUER or XLM"
+            /></label>
+            <label
+              >Fee bid per operation (stroops)<input id="fee" type="number" min="100" max="1000000" value="1000"
+            /></label>
+          </div>
+          <label>CSV file<input id="file" type="file" accept=".csv,text/csv" /></label>
+          <label
+            >Or paste it
+            <textarea
+              id="csv"
+              rows="8"
+              spellcheck="false"
+              placeholder="id,destination,amount,asset"
+              required
+            ></textarea>
+          </label>
+          <p class="fine">
+            Columns: <code>id,destination,amount,asset</code>. A Stellar Disbursement Platform file with a
+            <code>walletAddress</code> column also works; give its asset above.
+          </p>
+          <label class="inline"
+            ><input type="checkbox" id="create" /> Create missing accounts for XLM rows
+            (<code>create_account</code>)</label
+          >
+          <div class="buttons"><button type="submit" id="check" class="primary">Check the whole list</button></div>
+        </form>
+        <p id="status" role="status" aria-live="polite">Nothing checked yet.</p>
+      </section>
+
+      <section id="result" aria-labelledby="h-result" hidden>
+        <h2 id="h-result">2. What would happen</h2>
+        <p id="verdict"></p>
+        <p id="source" class="fine"></p>
+        <div class="scroll">
+          <table id="totals">
             <caption>
-              Proposed credits, in file order
+              Totals per asset
             </caption>
             <thead>
               <tr>
-                <th scope="col">Grant</th>
-                <th scope="col">Amount</th>
-                <th scope="col">Result</th>
+                <th scope="col">Asset</th>
+                <th scope="col" class="num">List asks</th>
+                <th scope="col" class="num">Ready rows</th>
+                <th scope="col" class="num">Sender can send</th>
               </tr>
             </thead>
-            <tbody id="rows"></tbody>
+            <tbody></tbody>
           </table>
-          <p id="proof"></p>
-          <p id="setup"></p>
-          <p class="fine">
-            This read-only check sends nothing. It uses one observed trustline and does not predict whether a payment
-            settles.
-          </p>
-        </section>
-      </div>
+        </div>
+        <p id="xlm" class="fine"></p>
+        <ul id="warnings"></ul>
+        <div class="buttons">
+          <label class="inline"><input type="checkbox" id="only" /> Show blocked rows only</label>
+          <button type="button" id="report">Download report (CSV)</button>
+        </div>
+        <div class="scroll">
+          <table id="rows">
+            <caption>
+              Rows in file order
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Line</th>
+                <th scope="col">Id</th>
+                <th scope="col">Destination</th>
+                <th scope="col" class="num">Amount</th>
+                <th scope="col">Asset</th>
+                <th scope="col">Result and fix</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="export" aria-labelledby="h-export" hidden>
+        <h2 id="h-export">3. Export the safe part</h2>
+        <p>Unsigned transactions, at most 100 operations each. Sign and submit them in order with your own tools.</p>
+        <div class="buttons">
+          <label class="inline"
+            >Valid for
+            <select id="valid">
+              <option value="3600">1 hour</option>
+              <option value="86400">24 hours</option>
+              <option value="604800">7 days</option>
+            </select></label
+          >
+          <button type="button" id="build" class="primary">Build unsigned XDR</button>
+          <button type="button" id="all" hidden>Download all (.json)</button>
+        </div>
+        <p id="export-note" class="fine"></p>
+        <ol id="chunks"></ol>
+      </section>
+
+      <footer>
+        <p>
+          A check, not a guarantee: the ledger can change between the check and your payment.
+          <a href="https://github.com/bitnormie01/batch-room">Source, proof transactions and limits</a>.
+        </p>
+      </footer>
     </main>
   </body>
 </html>

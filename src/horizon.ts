@@ -1,108 +1,128 @@
-import { record } from './inputs.ts';
-import type { Identity } from './inputs.ts';
-import { line } from './capacity.ts';
-import type { Line } from './capacity.ts';
-export const ORIGIN = 'https://horizon-testnet.stellar.org';
+/** A small read-only Horizon Testnet client that works in the browser and in Node. */
+import type { Row } from './csv.ts';
+import { parseAmount } from './money.ts';
+import type { AccountState, Accounts, TrustLine } from './preflight.ts';
+
+export const HORIZON = 'https://horizon-testnet.stellar.org';
 export const PASSPHRASE = 'Test SDF Network ; September 2015';
-export type Read = (path: string) => Promise<{ body: Record<string, unknown>; ledger: string | null }>;
+
+export type Get = (path: string) => Promise<{ status: number; body: unknown }>;
 export type Observation = {
+  sender: string;
   ledger: number;
   closedAt: string;
-  observedAt: string;
-  expiresAt: number;
-  value: Line | null;
-  account: Record<string, unknown>;
+  baseReserve: bigint;
+  accounts: Accounts;
 };
-export class AccountMissing extends Error {
-  readonly account: string;
-  constructor(account: string) {
-    super('account not found');
-    this.account = account;
-  }
-}
-/** A read-only Testnet Horizon client. One deadline covers every read made through it. */
-export async function endpoint(fetcher: typeof fetch = fetch, deadlineMs = 6000): Promise<Read> {
-  const signal = AbortSignal.timeout(deadlineMs);
-  const read: Read = async path => {
-    if (!/^\/(?:[A-Za-z0-9/_-]+)?$/.test(path) || path.startsWith('//')) throw new Error('invalid provider path');
-    let res: Response;
-    try {
-      res = await fetcher(ORIGIN + path, { method: 'GET', cache: 'no-store', redirect: 'error', signal });
-    } catch {
-      throw new Error('source unavailable');
-    }
-    const missing = /^\/accounts\/(G[A-Z2-7]{55})$/.exec(path);
-    const accountProblem =
-      res.status === 404 &&
-      missing &&
-      /^application\/problem\+json(?:\s*;|$)/i.test(res.headers.get('content-type') ?? '');
-    if ((res.url && res.url !== ORIGIN + path) || res.redirected || (!res.ok && !accountProblem))
-      throw new Error('source unavailable');
-    try {
-      if (
-        (!accountProblem && !/^application\/(?:hal\+)?json(?:\s*;|$)/i.test(res.headers.get('content-type') ?? '')) ||
-        !res.body
-      )
-        throw new Error();
-      const reader = res.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      for (;;) {
-        const q = await reader.read();
-        if (q.done) break;
-        size += q.value.byteLength;
-        if (size > 1048576) {
-          await reader.cancel();
-          throw new Error();
-        }
-        chunks.push(q.value);
+
+export const httpGet =
+  (fetcher: typeof fetch = (...args) => fetch(...args)): Get =>
+  async path => {
+    for (let attempt = 1; ; attempt++) {
+      let response: Response;
+      try {
+        response = await fetcher(HORIZON + path, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+      } catch {
+        throw new Error('Cannot reach Horizon Testnet. Check the connection and try again.');
       }
-      const body = record(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))));
-      if (accountProblem) {
-        if (
-          body.type !== 'https://stellar.org/horizon-errors/not_found' ||
-          body.title !== 'Resource Missing' ||
-          body.status !== 404 ||
-          typeof body.detail !== 'string' ||
-          !body.detail.startsWith('The resource at the url requested was not found.')
-        )
-          throw new Error();
-        throw new AccountMissing(missing[1]);
+      if (response.status === 429 && attempt < 4) {
+        await new Promise(done => setTimeout(done, 1500 * attempt));
+        continue;
       }
-      return { body, ledger: res.headers.get('Latest-Ledger') };
-    } catch (e) {
-      if (e instanceof AccountMissing) throw e;
-      throw new Error(signal.aborted || accountProblem ? 'source unavailable' : 'source malformed');
+      if (response.status === 429) throw new Error('Horizon rate limit reached. Wait a few minutes and try again.');
+      if (response.status !== 200 && response.status !== 404) {
+        throw new Error('Horizon answered ' + response.status + '.');
+      }
+      return { status: response.status, body: await response.json() };
     }
   };
-  if ((await read('/')).body.network_passphrase !== PASSPHRASE) throw new Error('wrong Testnet passphrase');
-  return read;
+
+type Json = Record<string, unknown>;
+
+function object(value: unknown): Json {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Unexpected Horizon reply.');
+  return value as Json;
 }
-function time(value: unknown): number {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value))
-    throw new Error('source malformed');
-  const parsed = Date.parse(value);
-  if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 19) !== value.slice(0, 19))
-    throw new Error('source malformed');
-  return parsed;
+function stroops(value: unknown): bigint {
+  const n = typeof value === 'string' ? parseAmount(value) : null;
+  if (n === null) throw new Error('Unexpected amount in a Horizon reply.');
+  return n;
 }
-export async function observation(read: Read, id: Identity, clock = Date.now, absent = false): Promise<Observation> {
-  const { body: account, ledger: pin } = await read('/accounts/' + id.recipient);
-  if (pin === null || !/^[1-9][0-9]{0,9}$/.test(pin)) throw new Error('source malformed');
-  const ledger = Number(pin);
-  if (ledger > 4294967295) throw new Error('source malformed');
-  const other = (await read('/ledgers/' + pin)).body;
-  if (other.sequence !== ledger) throw new Error('source ledger mismatch');
-  const close = time(other.closed_at),
-    now = clock(),
-    age = now - close;
-  if (!Number.isFinite(now) || age < -15000 || age > 90000) throw new Error('stale or future observation');
+function count(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) throw new Error('Unexpected Horizon reply.');
+  return value;
+}
+
+export function accountState(raw: unknown): AccountState {
+  const account = object(raw);
+  if (!Array.isArray(account.balances) || typeof account.sequence !== 'string') {
+    throw new Error('Unexpected Horizon reply.');
+  }
+  const lines = new Map<string, TrustLine>();
+  let native: AccountState['native'] | undefined;
+  for (const entry of account.balances.map(object)) {
+    if (entry.asset_type === 'native') {
+      native = {
+        balance: stroops(entry.balance),
+        buying: stroops(entry.buying_liabilities),
+        selling: stroops(entry.selling_liabilities),
+      };
+    } else if (entry.asset_type === 'credit_alphanum4' || entry.asset_type === 'credit_alphanum12') {
+      lines.set(`${String(entry.asset_code)}:${String(entry.asset_issuer)}`, {
+        balance: stroops(entry.balance),
+        limit: stroops(entry.limit),
+        buying: stroops(entry.buying_liabilities),
+        selling: stroops(entry.selling_liabilities),
+        authorized: entry.is_authorized === true,
+      });
+    }
+  }
+  if (!native) throw new Error('Unexpected Horizon reply.');
+  const data = object(account.data ?? {});
   return {
-    ledger,
-    closedAt: new Date(close).toISOString(),
-    observedAt: new Date(now).toISOString(),
-    expiresAt: close + 90000,
-    value: line(account, id, absent),
-    account,
+    sequence: account.sequence,
+    subentries: count(account.subentry_count),
+    sponsoring: count(account.num_sponsoring),
+    sponsored: count(account.num_sponsored),
+    // SEP-29: the data entry "config.memo_required" holds "1" (base64 "MQ==").
+    memoRequired: data['config.memo_required'] === 'MQ==',
+    native,
+    lines,
+  };
+}
+
+/** Reads the sender, every destination and the current reserve. */
+export async function observe(
+  get: Get,
+  sender: string,
+  rows: Row[],
+  progress: (done: number, total: number) => void = () => {},
+): Promise<Observation> {
+  const root = object((await get('/')).body);
+  if (root.network_passphrase !== PASSPHRASE) throw new Error('That server is not Stellar Testnet.');
+  const latest = object((await get('/ledgers?order=desc&limit=1')).body);
+  const records = object(latest._embedded).records;
+  if (!Array.isArray(records) || !records.length) throw new Error('Unexpected Horizon reply.');
+  const ledger = object(records[0]);
+
+  const wanted = [...new Set([sender, ...rows.filter(r => !r.problem).map(r => r.account)])];
+  const accounts: Accounts = new Map();
+  let next = 0;
+  const worker = async () => {
+    while (next < wanted.length) {
+      const id = wanted[next++];
+      const reply = await get('/accounts/' + id);
+      accounts.set(id, reply.status === 404 ? null : accountState(reply.body));
+      progress(accounts.size, wanted.length);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+
+  return {
+    sender,
+    ledger: count(ledger.sequence),
+    closedAt: String(ledger.closed_at),
+    baseReserve: BigInt(count(ledger.base_reserve_in_stroops)),
+    accounts,
   };
 }

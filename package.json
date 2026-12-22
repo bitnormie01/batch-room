@@ -7,21 +7,26 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "start": "node --experimental-strip-types src/server.ts",
-    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "start": "node --experimental-strip-types scripts/serve.ts",
+    "build": "node --experimental-strip-types scripts/build.ts",
+    "check": "node --experimental-strip-types scripts/cli.ts",
+    "test": "node --experimental-strip-types --test tests/unit.test.ts",
+    "test:browser": "node --experimental-strip-types --test tests/browser.test.ts",
     "typecheck": "tsc --noEmit",
     "setup": "node --experimental-strip-types scripts/fixture.ts",
     "verify": "node --experimental-strip-types scripts/verify.ts",
-    "format": "prettier --write src scripts tests web"
+    "format": "prettier --write src scripts tests web/*.ts web/*.html web/*.css"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
   },
   "devDependencies": {
     "@types/node": "22.15.30",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
     "prettier": "3.10.3",
     "typescript": "5.8.3"
   },
   "license": "MIT",
-  "description": "Find the first grant that will not fit in a Stellar trustline, before sending anything."
+  "description": "Check a whole Stellar payout list against the ledger before signing it."
 }

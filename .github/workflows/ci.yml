@@ -5,6 +5,7 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
@@ -17,3 +18,5 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Uses the Chrome that the runner image already has. Offline: Horizon is intercepted.
+      - run: npm run test:browser
