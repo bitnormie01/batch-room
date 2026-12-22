@@ -82,7 +82,7 @@ sample against the live ledger:
 npm run verify
 ```
 
-Rebuild everything under fresh keys (about two minutes, one Friendbot call):
+Rebuild everything under fresh keys (a few minutes, one Friendbot call):
 
 ```sh
 npm run setup
