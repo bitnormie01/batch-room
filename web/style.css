@@ -1,0 +1,135 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f1f4f6;
+  color: #172334;
+  font:
+    16px/1.48 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 1180px;
+  margin: auto;
+  padding: 48px 24px;
+}
+header {
+  margin-bottom: 28px;
+}
+.eyebrow {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: 0.82rem;
+}
+h1 {
+  font-size: clamp(2.7rem, 6vw, 4.4rem);
+  line-height: 1;
+  margin: 0.12em 0;
+}
+h2 {
+  margin: 0 0 16px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  gap: 20px;
+}
+section {
+  background: #fff;
+  border: 1px solid #ccd7e1;
+  border-radius: 14px;
+  padding: 22px;
+  min-width: 0;
+}
+label {
+  display: block;
+  margin: 0.62rem 0 0.2rem;
+  font-weight: 600;
+}
+input,
+textarea {
+  width: 100%;
+  font: inherit;
+  border: 1px solid #8199ab;
+  border-radius: 6px;
+  padding: 0.55rem;
+  background: #fbfdff;
+}
+textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
+.buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+button {
+  background: #fff;
+  color: #172334;
+  border: 1px solid #8199ab;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 11px;
+  cursor: pointer;
+}
+#check {
+  background: #173d55;
+  border-color: #173d55;
+  color: white;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid #1879a0;
+  outline-offset: 2px;
+}
+#state {
+  font-size: 1.23rem;
+  font-weight: 700;
+}
+.error,
+.over {
+  color: #a32328;
+}
+.fine {
+  font-size: 0.88rem;
+  color: #384c5e;
+}
+p {
+  overflow-wrap: anywhere;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 5px 0;
+}
+td,
+th {
+  padding: 7px 5px;
+  border-bottom: 1px solid #ccd7e1;
+}
+a {
+  color: #174b72;
+}
+@media (max-width: 720px) {
+  main {
+    padding: 22px 12px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

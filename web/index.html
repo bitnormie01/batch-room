@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Batch Room | Testnet receiving-room check</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">STELLAR TESTNET · READ ONLY</p>
+        <h1>Batch Room</h1>
+        <p>Find the first grant that won’t fit, before sending anything.</p>
+        <p class="fine">
+          For whoever sends grants, payouts or rewards in a Stellar asset: a trustline only accepts so much, and a
+          payment past that fails on-chain.
+        </p>
+      </header>
+      <div class="grid">
+        <section aria-labelledby="inputs">
+          <h2 id="inputs">Proposed grants</h2>
+          <form id="batch">
+            <div class="group">
+              <label for="recipient">Receiving account</label
+              ><input id="recipient" maxlength="56" spellcheck="false" required />
+              <label for="issuer">Asset issuer</label><input id="issuer" maxlength="56" spellcheck="false" required />
+              <label for="code">Exact asset code</label><input id="code" maxlength="12" spellcheck="false" required />
+            </div>
+            <label for="file">Load a grant list</label><input id="file" type="file" accept=".csv,text/csv,text/plain" />
+            <label for="text">Or paste the list</label
+            ><textarea id="text" rows="6" maxlength="16384" spellcheck="false" required>grant_id,amount</textarea>
+            <div class="buttons">
+              <button type="button" id="demo" disabled>Example: empty line</button
+              ><button type="button" id="used" disabled>Example: partly used line</button
+              ><button type="submit" id="check">Check batch</button
+              ><button type="button" id="saved">Use saved observation</button>
+            </div>
+          </form>
+        </section>
+        <section aria-labelledby="result-title">
+          <h2 id="result-title">Receiving-room report</h2>
+          <p id="state" role="status" aria-live="polite">No check result.</p>
+          <p id="scope"></p>
+          <p id="source"></p>
+          <p id="facts"></p>
+          <table id="table" hidden>
+            <caption>
+              Proposed credits, in file order
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Grant</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Result</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="proof"></p>
+          <p id="setup"></p>
+          <p class="fine">
+            This read-only check sends nothing. It uses one observed trustline and does not predict whether a payment
+            settles.
+          </p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

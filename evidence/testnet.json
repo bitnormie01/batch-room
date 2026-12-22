@@ -1,0 +1,33 @@
+{
+  "recipient": "GCFC5RF4AZUARX4SGABUGIL43RDMHC5MJXT4QLPLGSGRKWQNELE3NX3B",
+  "issuer": "GAWDQRVEJY4DLPAYTFLCEAKILLZ5UXFTPR5QMC5LZSL6AJMTHDGU7IAY",
+  "code": "ROOM",
+  "assetType": "credit_alphanum4",
+  "hash": "a174a9988a8c9ba8eb02080b9b88f5116a9052a0e42b60e486ce5f38ec1d994f",
+  "op": "27433545257480193",
+  "effect": "0027433545257480193-0000000001",
+  "txLedger": 6387370,
+  "ledger": 6387409,
+  "closedAt": "2026-12-22T17:31:42.000Z",
+  "observedAt": "2026-12-22T17:31:44.319Z",
+  "limit": "100.0000000",
+  "balance": "0.0000000",
+  "buying": "0.0000000",
+  "room": "100.0000000",
+  "intent": {
+    "fee": "1000",
+    "minTime": "1797960502",
+    "maxTime": "1797961102",
+    "preLedger": 6387369
+  },
+  "funding": {
+    "issuer": "f07ea47a732e1302afcdf43cf5ea1e834638e666130f570350bbe3e7ac2d6cd7",
+    "recipient": "47ef0c86744ce8d03a1d80a1aed6cafb83c25edb284d71f30451b318959acee8",
+    "holder": "1538b64b4c15a7fbc9092f2ef9e6a4957428e7d659f9d9ea088200649be66345"
+  },
+  "partlyUsed": {
+    "recipient": "GBMFXAS5GS2TTWZIDQAHHX2CW5BLXAZNWAGBMZNRVYMJ5SMBDFNBY2LE",
+    "hash": "cf6bf10145d205b389943a2ee9b79def1b8e221731d3d457ba73f441af9d938a",
+    "rejected": "bb59fcae52491c5e4671389b0d588d903f36fd5417e8395e3527b6db882d004a"
+  }
+}
