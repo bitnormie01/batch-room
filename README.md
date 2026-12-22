@@ -1,5 +1,7 @@
 # Batch Room
 
+**Live page (Testnet, no keys, nothing is sent):** https://bitnormie01.github.io/batch-room/
+
 [![Demo video: Batch Room checking a 17-row payout list on Stellar Testnet](docs/demo/thumbnail.png)](docs/demo/batch-room-demo.mp4)
 
 **Check a whole Stellar payout list against the ledger before you sign it.**
