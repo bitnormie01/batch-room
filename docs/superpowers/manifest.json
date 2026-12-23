@@ -1,0 +1,164 @@
+{
+  "project": "batch-room",
+  "spec": "docs/superpowers/specs/2026-12-23-batch-room-current-release-design.md",
+  "subsystems": [
+    "core",
+    "build",
+    "proof",
+    "browser",
+    "readme"
+  ],
+  "tasks": [
+    {
+      "id": "core:1",
+      "subsystem": "core",
+      "title": "Verify current core source and offline tests",
+      "plan": "docs/superpowers/plans/2026-12-23-batch-room-core-verification.md",
+      "depends_on": [],
+      "effort": "medium",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": [
+          "tests/unit.test.ts",
+          "tests/fake.ts",
+          "src/check.ts",
+          "src/csv.ts",
+          "src/export.ts",
+          "src/horizon.ts",
+          "src/money.ts",
+          "src/preflight.ts",
+          "src/snapshot.ts"
+        ]
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "npm test && printf 'PASS\\n'",
+        "expect": "PASS"
+      },
+      "commit": "docs: verify batch-room core current release",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    },
+    {
+      "id": "build:2",
+      "subsystem": "build",
+      "title": "Verify static build and strict TypeScript",
+      "plan": "docs/superpowers/plans/2026-12-23-batch-room-build-verification.md",
+      "depends_on": [
+        "core:1"
+      ],
+      "effort": "medium",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": [
+          "scripts/build.ts",
+          "web/app.ts",
+          "web/index.html",
+          "web/style.css",
+          "web/sample.json",
+          "package.json",
+          "package-lock.json",
+          "tsconfig.json"
+        ]
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "npm run typecheck && npm run build && printf 'PASS\\n'",
+        "expect": "PASS"
+      },
+      "commit": "docs: verify batch-room build current release",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    },
+    {
+      "id": "proof:3",
+      "subsystem": "proof",
+      "title": "Verify existing Testnet evidence without keys",
+      "plan": "docs/superpowers/plans/2026-12-23-batch-room-proof-verification.md",
+      "depends_on": [
+        "core:1"
+      ],
+      "effort": "high",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": [
+          "scripts/verify.ts",
+          "evidence/testnet.json"
+        ]
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "npm run verify && printf 'PASS\\n'",
+        "expect": "PASS"
+      },
+      "commit": "docs: verify batch-room proof current release",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending",
+      "model_tier": "top"
+    },
+    {
+      "id": "browser:4",
+      "subsystem": "browser",
+      "title": "Recheck browser acceptance when supported",
+      "plan": "docs/superpowers/plans/2026-12-23-batch-room-browser-verification.md",
+      "depends_on": [
+        "build:2"
+      ],
+      "effort": "medium",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": [
+          "tests/browser.test.ts"
+        ]
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "npm run test:browser && printf 'PASS\\n'",
+        "expect": "PASS"
+      },
+      "commit": "docs: verify batch-room browser current release",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    },
+    {
+      "id": "readme:5",
+      "subsystem": "readme",
+      "title": "Verify README schema R1-web-app v1 + event-overlay",
+      "plan": "docs/superpowers/plans/2026-12-23-batch-room-readme-verification.md",
+      "depends_on": [
+        "build:2",
+        "proof:3"
+      ],
+      "effort": "low",
+      "files": {
+        "create": [],
+        "modify": [],
+        "test": [
+          "README.md"
+        ]
+      },
+      "provides": [],
+      "requires": [],
+      "gate": {
+        "run": "python3 -c \"from pathlib import Path; import re; s=Path('README.md').read_text(); p=re.sub(r'(?ms)^\\x60{3}.*?^\\x60{3}[^\\n]*','',s); h=re.findall(r'(?m)^#{1,2} .+$',p); assert h==['# Batch Room', '## Demo', '## What it does', '## Quickstart', '## Built at Stellar Hacks: Full Orbit', '## How it works', '## Tech stack', '## Run locally', '## How to run', '## Roadmap', '## License']; assert '<!-- readme-schema: R1-web-app v1 + event-overlay -->' in s; print('PASS')\"",
+        "expect": "PASS"
+      },
+      "commit": "docs: verify batch-room readme current release",
+      "human_gate": false,
+      "allow_empty": true,
+      "status": "pending"
+    }
+  ]
+}

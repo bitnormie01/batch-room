@@ -1,0 +1,2 @@
+# Stellar core — dated source facts
+DoraHacks Resources capture (Dec 16 2026): Protocol 30 Bell, JS SDK 17.4.0, Node 22.12+. Testnet Horizon https://horizon-testnet.stellar.org and passphrase Test SDF Network ; September 2015. Classic accounts, Manage Data and fee-bumps use SDK APIs, no invented protocol. See https://developers.stellar.org/docs/networks/software-versions and https://developers.stellar.org/docs/tools/sdks. No new funds, key creation or deployment were performed in this document restoration.

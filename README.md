@@ -1,4 +1,9 @@
+<!-- readme-schema: R1-web-app v1 + event-overlay -->
 # Batch Room
+
+Check a whole Stellar payout list against the ledger before you sign it.
+
+## Demo
 
 **Live page (Testnet, no keys, nothing is sent):** https://bitnormie01.github.io/batch-room/
 
@@ -12,37 +17,52 @@ reads the sender and every recipient from Horizon, walks your CSV in order, and 
 fail, with the network's own result code and a fix. It then exports the rows that would go through as
 unsigned transactions. It never sees a key and never sends anything. Stellar Testnet only.
 
-## Who it is for
+## What it does
+
+Payout operators upload a CSV, receive a per-row readiness verdict that accounts for cumulative balances, reserves, liabilities and fees, and export unsigned XDR. No app signing or submission.
+
+### Who it is for
 
 Whoever runs a payout from a spreadsheet in Stellar assets: a grants or aid program, a DAO or community
 rewards round, a contractor payroll, and especially teams whose recipients use their own wallets, so that
 trustlines, limits and authorization are outside the sender's control.
 
-## Try it
+### Why this is needed
 
-You need Node.js 22.12 or newer. No accounts, keys or environment variables.
+What the sources below show is that these failures are a known part of paying on Stellar. They are not a
+measurement of how often they cost anyone money, and no payout team has been interviewed or has used this.
+
+- The SDP [troubleshooting guide](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/troubleshooting)
+  lists missing trustlines, missing accounts and an underfunded distribution account as payment failures,
+  fixed by repairing the cause and retrying.
+- Stellar's [trustline guide](https://developers.stellar.org/docs/build/guides/basics/verify-trustlines) says to
+  make sure the recipient has a trustline before sending.
+- A December 2026 change to the official JavaScript SDK added
+  [`preflightPayment`](https://github.com/stellar/js-stellar-sdk/pull/1929); the
+  [issue behind it](https://github.com/stellar/js-stellar-sdk/issues/1601) says these errors arrive only after
+  submission. It checks one payment at a time.
+- Other projects have filed the same problem: [NFTopia](https://github.com/NFTopia-Foundation/nftopia-stellar/issues/837),
+  [LancePay](https://github.com/davedumto/LancePay/issues/2078).
+
+What Batch Room adds to a single-payment check is the list: rows that are fine alone but not together
+(shared trustline room, the sender's balance, the reserve and fees), one report, and ready-to-sign chunks.
+
+## Quickstart
 
 ```sh
-git clone https://github.com/bitnormie01/batch-room.git
-cd batch-room
 npm ci
 npm start
 ```
 
-Open <http://127.0.0.1:4173> and press **Run the sample (live Testnet)**: 17 rows in XLM and four issued
-assets, 11 of which would not go through. Tick **Create missing accounts** to see one more row become a
-`create_account`. **Build unsigned XDR** exports the ready rows.
+Open http://127.0.0.1:4173. See How to run for the full instructions.
 
-If Testnet has been reset or is down, **Run the recorded sample** replays the saved ledger state, clearly
-marked as not current and without export. Set `PORT` if 4173 is taken.
+## Built at Stellar Hacks: Full Orbit
 
-The same check from a terminal (exit code 0: everything ready, 1: something is blocked, 2: could not check):
+Stellar Hacks: Full Orbit; single open pool. Public release contains this project’s current implementation; earlier archive evidence is distinct. AI assistance used.
 
-```sh
-npm run check -- list.csv --from G... --asset USDX:G... --create-missing --out out
-```
+## How it works
 
-## What it checks
+### What it checks
 
 | Code | When | Proven on Testnet |
 |---|---|---|
@@ -59,7 +79,44 @@ npm run check -- list.csv --from G... --asset USDX:G... --create-missing --out o
 
 It also warns about rows that repeat exactly.
 
-## Proof on Stellar Testnet
+### How it works
+
+| Path | What it does |
+|---|---|
+| [src/preflight.ts](src/preflight.ts) | The rules: a pure function from rows and account state to a verdict per row, in exact 64-bit stroops |
+| [src/csv.ts](src/csv.ts) | CSV parsing; a bad row is reported, never silently dropped |
+| [src/horizon.ts](src/horizon.ts) | Read-only Horizon client (passphrase check, rate-limit retry) |
+| [src/export.ts](src/export.ts) | Unsigned transaction XDR and the report CSV |
+| [web/](web) | The static page; the browser talks to Horizon directly |
+| [scripts/](scripts) | CLI, local server, build, Testnet fixture and verifier |
+
+`npm run build` writes a self-contained static site to `dist/`, which any static host can serve.
+
+```sh
+npm run typecheck
+npm test              # rules, parsing, export; offline
+npm run test:browser  # the built page in your installed Chrome; offline (BROWSER_CHANNEL=msedge for Edge)
+```
+
+### CSV
+
+```csv
+id,destination,amount,asset
+pay-01,G...,40,USDX:G...issuer
+pay-02,G...,5,XLM
+```
+
+`asset` is `XLM` or `CODE:ISSUER`, and may be left out if you choose a default asset. Up to 1000 rows and
+256 KiB. Muxed `M...` destinations are accepted.
+
+A [Stellar Disbursement Platform](https://github.com/stellar/stellar-disbursement-platform-backend) file
+that already holds wallet addresses (`walletAddress`, `id`, `amount`, with `phone` or `email`) is also read:
+give the disbursement's asset as the default. Rows with a `walletAddressMemo` are reported as needing their
+own transaction. SDP files that identify people only by phone or email cannot be checked, because no wallet
+exists until the person registers. The column names follow SDP's parser as of 9 December 2026; this tool
+was not run against an SDP instance.
+
+### Proof on Stellar Testnet
 
 No contracts: classic accounts, trustlines and offers. `npm run setup` builds two identical sets of
 accounts. It submits real transactions from one set and stops if the network disagrees with the prediction;
@@ -96,64 +153,43 @@ Testnet is reset from time to time. The
 [networks page](https://developers.stellar.org/docs/networks) said on 23 December 2026 that no further
 resets were scheduled for 2026 and none had been announced for 2027. After a reset, use `npm run setup`.
 
-## CSV
+## Tech stack
 
-```csv
-id,destination,amount,asset
-pay-01,G...,40,USDX:G...issuer
-pay-02,G...,5,XLM
-```
+Node.js ≥22.12; npm; TypeScript 5.8.3; Stellar SDK 17.4.0; esbuild 0.28.2; Playwright-core 1.66.1.
 
-`asset` is `XLM` or `CODE:ISSUER`, and may be left out if you choose a default asset. Up to 1000 rows and
-256 KiB. Muxed `M...` destinations are accepted.
+## Run locally
 
-A [Stellar Disbursement Platform](https://github.com/stellar/stellar-disbursement-platform-backend) file
-that already holds wallet addresses (`walletAddress`, `id`, `amount`, with `phone` or `email`) is also read:
-give the disbursement's asset as the default. Rows with a `walletAddressMemo` are reported as needing their
-own transaction. SDP files that identify people only by phone or email cannot be checked, because no wallet
-exists until the person registers. The column names follow SDP's parser as of 9 December 2026; this tool
-was not run against an SDP instance.
+See [How to run](#how-to-run).
 
-## Why this is needed
+## How to run
 
-What the sources below show is that these failures are a known part of paying on Stellar. They are not a
-measurement of how often they cost anyone money, and no payout team has been interviewed or has used this.
+### Try it
 
-- The SDP [troubleshooting guide](https://developers.stellar.org/docs/platforms/stellar-disbursement-platform/admin-guide/troubleshooting)
-  lists missing trustlines, missing accounts and an underfunded distribution account as payment failures,
-  fixed by repairing the cause and retrying.
-- Stellar's [trustline guide](https://developers.stellar.org/docs/build/guides/basics/verify-trustlines) says to
-  make sure the recipient has a trustline before sending.
-- A December 2026 change to the official JavaScript SDK added
-  [`preflightPayment`](https://github.com/stellar/js-stellar-sdk/pull/1929); the
-  [issue behind it](https://github.com/stellar/js-stellar-sdk/issues/1601) says these errors arrive only after
-  submission. It checks one payment at a time.
-- Other projects have filed the same problem: [NFTopia](https://github.com/NFTopia-Foundation/nftopia-stellar/issues/837),
-  [LancePay](https://github.com/davedumto/LancePay/issues/2078).
-
-What Batch Room adds to a single-payment check is the list: rows that are fine alone but not together
-(shared trustline room, the sender's balance, the reserve and fees), one report, and ready-to-sign chunks.
-
-## How it works
-
-| Path | What it does |
-|---|---|
-| [src/preflight.ts](src/preflight.ts) | The rules: a pure function from rows and account state to a verdict per row, in exact 64-bit stroops |
-| [src/csv.ts](src/csv.ts) | CSV parsing; a bad row is reported, never silently dropped |
-| [src/horizon.ts](src/horizon.ts) | Read-only Horizon client (passphrase check, rate-limit retry) |
-| [src/export.ts](src/export.ts) | Unsigned transaction XDR and the report CSV |
-| [web/](web) | The static page; the browser talks to Horizon directly |
-| [scripts/](scripts) | CLI, local server, build, Testnet fixture and verifier |
-
-`npm run build` writes a self-contained static site to `dist/`, which any static host can serve.
+You need Node.js 22.12 or newer. No accounts, keys or environment variables.
 
 ```sh
-npm run typecheck
-npm test              # rules, parsing, export; offline
-npm run test:browser  # the built page in your installed Chrome; offline (BROWSER_CHANNEL=msedge for Edge)
+git clone https://github.com/bitnormie01/batch-room.git
+cd batch-room
+npm ci
+npm start
 ```
 
-## Limits and what is not done
+Open <http://127.0.0.1:4173> and press **Run the sample (live Testnet)**: 17 rows in XLM and four issued
+assets, 11 of which would not go through. Tick **Create missing accounts** to see one more row become a
+`create_account`. **Build unsigned XDR** exports the ready rows.
+
+If Testnet has been reset or is down, **Run the recorded sample** replays the saved ledger state, clearly
+marked as not current and without export. Set `PORT` if 4173 is taken.
+
+The same check from a terminal (exit code 0: everything ready, 1: something is blocked, 2: could not check):
+
+```sh
+npm run check -- list.csv --from G... --asset USDX:G... --create-missing --out out
+```
+
+## Roadmap
+
+### Limits and what is not done
 
 - **A check, not a guarantee.** Accounts can change between the check and your payment.
 - Rows are judged in file order; a later smaller row can be ready after an earlier one is blocked. It does not
