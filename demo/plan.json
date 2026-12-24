@@ -1,0 +1,85 @@
+{
+  "title": "Batch Room",
+  "baseUrl": "https://bitnormie01.github.io/batch-room/",
+  "viewport": {
+    "width": 1360,
+    "height": 765
+  },
+  "layout": "framed",
+  "targetSeconds": 90,
+  "disclosures": [
+    "Public Stellar Testnet examples and prior results",
+    "synthetic voice Kokoro af_heart",
+    "no sped-up footage"
+  ],
+  "scenes": [
+    {
+      "id": "s0",
+      "title": "Batch Room",
+      "minSeconds": 5.9,
+      "retakes": 3,
+      "sentences": [
+        "One bad payment can stop an entire batch.",
+        "Which rows need fixing?"
+      ]
+    },
+    {
+      "id": "s1",
+      "title": "Before payroll goes out",
+      "minSeconds": 18.6,
+      "retakes": 3,
+      "sentences": [
+        "Imagine preparing a payout file for seventeen recipients.",
+        "Checking that each address looks right is a useful start.",
+        "You also need to know whether each account can receive its payment.",
+        "Batch Room checks those conditions together before signing."
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Eleven rows need attention",
+      "minSeconds": 24.9,
+      "retakes": 3,
+      "sentences": [
+        "This is a saved Stellar Testnet example, so nothing gets sent.",
+        "Eleven of the seventeen rows would fail.",
+        "Look at the reason beside each one.",
+        "A missing account needs a different fix from a missing trustline.",
+        "Even a recipient who accepts the asset can run out of room for another payment."
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Read the list in order",
+      "minSeconds": 20,
+      "retakes": 3,
+      "sentences": [
+        "Suppose two payments go to the same account.",
+        "Each might fit by itself, yet together they exceed the recipient’s limit.",
+        "Batch Room counts the room used by earlier rows.",
+        "That explains why checking every payment in isolation can miss a failure."
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Review before exporting",
+      "minSeconds": 13.2,
+      "retakes": 3,
+      "sentences": [
+        "Use the saved report to understand the warnings.",
+        "Run a fresh ledger check before exporting unsigned transactions for eligible rows.",
+        "The recorded example keeps that export disabled."
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Try it yourself",
+      "minSeconds": 5.4,
+      "retakes": 3,
+      "sentences": [
+        "Scan for the payout sample and the tests behind each warning."
+      ]
+    }
+  ],
+  "generatedFrom": "docs/demo/2026-12-24-demo-script.md@sha256:d3faa31cd397f297be7f4bda3d7aaf3997c8584dd893887816ee2f26373c316c"
+}
